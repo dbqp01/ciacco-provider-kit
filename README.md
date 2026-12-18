@@ -17,6 +17,9 @@ de qué servicio viene la pista. No se copia código GPL/AGPL de Sonora.
 - `range`: parser de `Range`/`Content-Range` y transformadores de streaming.
 - `browser-login`: ventana temporal de Brave/Edge/Chrome con perfil aislado;
   captura cookies o tokens mediante CDP en loopback y limpia todo al terminar.
+- `youtube`: cliente del bridge de YouTube Music, emparejamiento estricto de
+  título/artista/duración y arranque perezoso del binario auxiliar en un puerto
+  privado. Devuelve la procedencia real del audio para etiquetarla en la UI.
 
 ## Reglas de diseño
 

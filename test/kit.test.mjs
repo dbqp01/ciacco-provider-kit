@@ -10,6 +10,7 @@ import {
   parseRangeHeader,
   pluginDataDir,
   tokensMatch,
+  bestYoutubeMatch,
 } from "../src/index.mjs";
 
 test("loopback range parsing handles bounded, suffix and invalid ranges", () => {
@@ -66,4 +67,41 @@ test("ProviderError carries the closed provider status and code", () => {
   const error = new ProviderError(403, "subscription_required", "Plan insuficiente");
   assert.equal(error.status, 403);
   assert.equal(error.code, "subscription_required");
+});
+
+test("YouTube matching requires the same recording and duration", () => {
+  const wanted = {
+    title: "One More Time",
+    artists: ["Daft Punk"],
+    durationMs: 320_357,
+  };
+  const match = bestYoutubeMatch(wanted, [
+    {
+      kind: "track",
+      remoteId: "live",
+      title: "One More Time Live",
+      artists: ["Daft Punk"],
+      durationMs: 430_000,
+    },
+    {
+      kind: "track",
+      remoteId: "exact",
+      title: "One More Time (Official Audio)",
+      artists: ["Daft Punk"],
+      durationMs: 321_000,
+    },
+  ]);
+  assert.equal(match?.candidate.remoteId, "exact");
+  assert.equal(
+    bestYoutubeMatch(wanted, [
+      {
+        kind: "track",
+        remoteId: "wrong",
+        title: "One More Time",
+        artists: ["Someone Else"],
+        durationMs: 320_000,
+      },
+    ]),
+    null,
+  );
 });
