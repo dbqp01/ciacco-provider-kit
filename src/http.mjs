@@ -67,10 +67,6 @@ export async function readJsonBody(request, maxBytes = 64 * 1024) {
 }
 
 export async function readLimitedJson(response, maxBytes = 4 * 1024 * 1024) {
-  const contentType = String(response.headers.get("content-type") || "");
-  if (!contentType.toLowerCase().includes("json")) {
-    await response.body?.cancel().catch(() => {});
-  }
   const length = Number(response.headers.get("content-length"));
   if (Number.isFinite(length) && length > maxBytes) {
     await response.body?.cancel().catch(() => {});

@@ -9,6 +9,7 @@ import {
   parseContentRange,
   parseRangeHeader,
   pluginDataDir,
+  readLimitedJson,
   tokensMatch,
   bestYoutubeMatch,
 } from "../src/index.mjs";
@@ -104,4 +105,13 @@ test("YouTube matching requires the same recording and duration", () => {
     ]),
     null,
   );
+});
+
+test("limited JSON parsing accepts the text/javascript content type used by iTunes", async () => {
+  const parsed = await readLimitedJson(
+    new Response('{"results":[{"trackName":"ok"}]}', {
+      headers: { "Content-Type": "text/javascript; charset=utf-8" },
+    }),
+  );
+  assert.equal(parsed.results[0].trackName, "ok");
 });
