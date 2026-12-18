@@ -32,5 +32,7 @@ de qué servicio viene la pista. No se copia código GPL/AGPL de Sonora.
 5. Cada motor frágil (librespot, DASH, Widevine, AMDL, YT) vive fuera de
    `ciacco-core` y se puede sustituir sin cambiar la UI.
 
-Los repos de proveedores usan `file:../ciacco-provider-kit` durante el
-desarrollo; los ejecutables empaquetados incluyen la dependencia.
+Los repos de proveedores fijan el kit por tag de GitHub
+(`github:dbqp01/ciacco-provider-kit#vX.Y.Z`). Los ejecutables empaquetados
+incluyen la dependencia; `file:../ciacco-provider-kit` queda solo para
+desarrollo local sin publicar.
