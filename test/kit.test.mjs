@@ -12,6 +12,7 @@ import {
   readLimitedJson,
   tokensMatch,
   bestYoutubeMatch,
+  ManagedYoutubeBridge,
 } from "../src/index.mjs";
 
 test("loopback range parsing handles bounded, suffix and invalid ranges", () => {
@@ -114,4 +115,50 @@ test("limited JSON parsing accepts the text/javascript content type used by iTun
     }),
   );
   assert.equal(parsed.results[0].trackName, "ok");
+});
+
+test("managed YouTube bridge keeps readiness without polling health on every track", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "ciacco-kit-youtube-"));
+  let healthCalls = 0;
+  let searchCalls = 0;
+  const client = {
+    baseUrl: "http://127.0.0.1:1",
+    token: "ytm_ready",
+    configure() {},
+    async health() {
+      healthCalls += 1;
+      return { status: "ok" };
+    },
+    async search() {
+      searchCalls += 1;
+      return [
+        {
+          kind: "track",
+          remoteId: "video1",
+          title: "One More Time",
+          artists: ["Daft Punk"],
+          durationMs: 320_357,
+        },
+      ];
+    },
+    async resolve() {
+      return { url: "http://127.0.0.1:1/audio", source: "YouTube Music (coincidencia)" };
+    },
+  };
+  try {
+    const bridge = new ManagedYoutubeBridge({ dataDir: directory, env: {}, client });
+    const track = {
+      remoteId: "sp1",
+      title: "One More Time",
+      artists: ["Daft Punk"],
+      durationMs: 320_357,
+    };
+    await bridge.resolveTrack(track, "normal");
+    await bridge.resolveTrack(track, "normal");
+    assert.equal(healthCalls, 1);
+    assert.equal(searchCalls, 1);
+    await bridge.close();
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });

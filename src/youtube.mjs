@@ -331,6 +331,7 @@ export class ManagedYoutubeBridge {
     this.client = client;
     this.child = null;
     this.starting = null;
+    this.ready = false;
     this.cache = new Map();
   }
 
@@ -344,11 +345,16 @@ export class ManagedYoutubeBridge {
   }
 
   async ensureReady() {
+    if (this.ready && this.client.baseUrl && this.client.token) {
+      return this.client;
+    }
     if (this.client.baseUrl && this.client.token) {
       try {
         await this.client.health();
+        this.ready = true;
         return this.client;
       } catch {
+        this.ready = false;
         this.client.configure("", "");
       }
     }
@@ -357,6 +363,7 @@ export class ManagedYoutubeBridge {
     if (explicitUrl && explicitToken) {
       this.client.configure(explicitUrl, explicitToken);
       await this.client.health();
+      this.ready = true;
       return this.client;
     }
     const sibling = siblingYoutubeCredential(this.dataDir);
@@ -364,8 +371,10 @@ export class ManagedYoutubeBridge {
       this.client.configure(sibling.baseUrl, sibling.token);
       try {
         await this.client.health();
+        this.ready = true;
         return this.client;
       } catch {
+        this.ready = false;
         this.client.configure("", "");
       }
     }
@@ -401,12 +410,17 @@ export class ManagedYoutubeBridge {
       stdio: "ignore",
       windowsHide: true,
     });
+    let spawnFailed = false;
+    child.once("error", () => {
+      spawnFailed = true;
+    });
     this.child = child;
     const client = new YoutubeBridgeClient({ baseUrl: origin, token, fetch: this.client.fetch });
     this.client.configure(origin, token);
     const deadline = Date.now() + 12_000;
     while (Date.now() < deadline) {
-      if (child.exitCode !== null) {
+      if (spawnFailed || child.exitCode !== null) {
+        this.ready = false;
         throw new YoutubeError(
           503,
           "temporarily_unavailable",
@@ -415,12 +429,14 @@ export class ManagedYoutubeBridge {
       }
       try {
         await client.health();
+        this.ready = true;
         return this.client;
       } catch {
         await wait(180);
       }
     }
     await this.close();
+    this.ready = false;
     throw new YoutubeError(
       503,
       "temporarily_unavailable",
@@ -433,7 +449,7 @@ export class ManagedYoutubeBridge {
     const cached = this.cache.get(key);
     if (cached && cached.expiresAt > Date.now()) {
       if (cached.error) throw new YoutubeError(404, "not_available", cached.error);
-      return this.client.resolve(cached.remoteId, quality);
+      return this.resolveRemote(cached.remoteId, quality);
     }
     const client = await this.ensureReady();
     const artist = Array.isArray(track.artists) ? track.artists[0] || "" : "";
@@ -450,7 +466,22 @@ export class ManagedYoutubeBridge {
       remoteId: match.candidate.remoteId,
       expiresAt: Date.now() + POSITIVE_CACHE_MS,
     });
-    return client.resolve(match.candidate.remoteId, quality);
+    return this.resolveRemote(match.candidate.remoteId, quality);
+  }
+
+  async resolveRemote(remoteId, quality) {
+    const client = await this.ensureReady();
+    try {
+      return await client.resolve(remoteId, quality);
+    } catch (error) {
+      if (!(error instanceof YoutubeError) || error.code !== "temporarily_unavailable") {
+        throw error;
+      }
+      this.ready = false;
+      this.client.configure("", "");
+      const retry = await this.ensureReady();
+      return retry.resolve(remoteId, quality);
+    }
   }
 
   remember(key, value) {
@@ -462,6 +493,7 @@ export class ManagedYoutubeBridge {
   }
 
   async close() {
+    this.ready = false;
     const child = this.child;
     this.child = null;
     if (!child || child.exitCode !== null) return;
