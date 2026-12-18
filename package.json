@@ -1,0 +1,21 @@
+{
+  "name": "@ciacco/provider-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./browser-login": "./src/browser-login.mjs",
+    "./http": "./src/http.mjs",
+    "./range": "./src/range.mjs",
+    "./runtime": "./src/runtime.mjs"
+  },
+  "scripts": {
+    "check": "node --check src/index.mjs && node --check src/runtime.mjs && node --check src/http.mjs && node --check src/range.mjs && node --check src/browser-login.mjs",
+    "test": "node --test"
+  }
+}
